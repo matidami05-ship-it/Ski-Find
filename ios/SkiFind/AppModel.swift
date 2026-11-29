@@ -19,6 +19,7 @@ final class AppModel: ObservableObject {
     @Published var photos: [String: UIImage] = [:]
     @Published var places: [Place] = Store.places
     @Published var alerts: Bool = Store.alerts
+    @Published var batterySaver: Bool = Store.batterySaver
 
     // History sheet
     @Published var historyUid: String?
@@ -353,6 +354,13 @@ final class AppModel: ObservableObject {
             self.places.removeAll { $0.id == id }
             LocationSharer.shared.setPlaces(self.places)
         }
+    }
+
+    func setBatterySaver(_ on: Bool) {
+        Store.batterySaver = on
+        batterySaver = on
+        Store.lastUploadAt = 0 // let the other phone see the badge change right away
+        LocationSharer.shared.refreshNow()
     }
 
     func setAlerts(_ on: Bool) {

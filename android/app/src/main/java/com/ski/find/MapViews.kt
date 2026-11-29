@@ -44,7 +44,23 @@ fun personColor(uid: String, myUid: String?, members: List<String>): Int {
     return PALETTE[1 + i % (PALETTE.size - 1)]
 }
 
-private fun avatar(ctx: Context, name: String, color: Int, dim: Boolean, photo: Bitmap?): BitmapDrawable {
+private fun saverBadge(c: Canvas, w: Int, d: Float) {
+    // Small green battery in the top-right corner of the pin.
+    val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    val cx = w - 9 * d
+    val cy = 9 * d
+    p.color = 0xFFFFFFFF.toInt()
+    c.drawCircle(cx, cy, 9 * d, p)
+    p.color = 0xFF27AE60.toInt()
+    c.drawCircle(cx, cy, 7.5f * d, p)
+    p.color = 0xFFFFFFFF.toInt()
+    c.drawRoundRect(cx - 3.5f * d, cy - 4.5f * d, cx + 3.5f * d, cy + 5f * d, 1.2f * d, 1.2f * d, p)
+    c.drawRect(cx - 1.5f * d, cy - 6f * d, cx + 1.5f * d, cy - 4.5f * d, p)
+    p.color = 0xFF27AE60.toInt()
+    c.drawRect(cx - 2f * d, cy - 3f * d, cx + 2f * d, cy + 0.5f * d, p)
+}
+
+private fun avatar(ctx: Context, name: String, color: Int, dim: Boolean, photo: Bitmap?, saver: Boolean = false): BitmapDrawable {
     val d = ctx.resources.displayMetrics.density
     val w = (52 * d).toInt()
     val h = (64 * d).toInt()
@@ -77,6 +93,7 @@ private fun avatar(ctx: Context, name: String, color: Int, dim: Boolean, photo: 
         if (dim) pp.colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(0f) })
         c.drawBitmap(photo, src, dst, pp)
         c.restoreToCount(save)
+        if (saver) saverBadge(c, w, d)
         return BitmapDrawable(ctx.resources, bmp)
     }
     p.color = if (dim) 0xFF8A8F98.toInt() else color
@@ -89,6 +106,7 @@ private fun avatar(ctx: Context, name: String, color: Int, dim: Boolean, photo: 
     val letter = name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?"
     val fm = p.fontMetrics
     c.drawText(letter, r, r - (fm.ascent + fm.descent) / 2, p)
+    if (saver) saverBadge(c, w, d)
     return BitmapDrawable(ctx.resources, bmp)
 }
 
@@ -154,7 +172,7 @@ fun PeopleMap(
             val stale = !person.sharing || now - person.updated > 60 * 60_000L
             map.overlays.add(Marker(map).apply {
                 position = pt
-                icon = avatar(ctx, person.name, color, stale, photos[person.uid])
+                icon = avatar(ctx, person.name, color, stale, photos[person.uid], saver = person.saver && person.sharing)
                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                 setOnMarkerClickListener { _, _ -> onTapPerson(person.uid); true }
             })

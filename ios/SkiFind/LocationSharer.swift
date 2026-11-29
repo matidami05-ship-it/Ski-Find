@@ -66,8 +66,8 @@ final class LocationSharer: NSObject, ObservableObject {
         guard Store.circleId != nil, Store.sharing else { stop(); return }
         let status = manager.authorizationStatus
         guard status == .authorizedAlways || status == .authorizedWhenInUse else { return }
-        manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
-        manager.distanceFilter = 20
+        manager.desiredAccuracy = Store.batterySaver ? kCLLocationAccuracyHundredMeters : kCLLocationAccuracyNearestTenMeters
+        manager.distanceFilter = Store.batterySaver ? 200 : 20
         manager.activityType = .other
         manager.pausesLocationUpdatesAutomatically = true
         if status == .authorizedAlways {
@@ -77,13 +77,29 @@ final class LocationSharer: NSObject, ObservableObject {
             manager.startMonitoringSignificantLocationChanges()
             manager.startMonitoringVisits()
         }
-        manager.startUpdatingLocation()
+        if Store.batterySaver && status == .authorizedAlways {
+            // Battery saver: no continuous GPS. iOS wakes us for big moves, visits and places.
+            manager.stopUpdatingLocation()
+        } else {
+            manager.startUpdatingLocation()
+        }
+    }
+
+    /// One fresh position: a single lookup in battery saver, otherwise keep GPS running.
+    private func burst() {
+        if Store.batterySaver && manager.authorizationStatus == .authorizedAlways {
+            manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
+            manager.requestLocation()
+        } else {
+            manager.startUpdatingLocation()
+        }
     }
 
     /// Sends a fresh position as soon as one arrives (used when the app opens).
     func refreshNow() {
         forceNext = true
         resume()
+        if Store.batterySaver, Store.circleId != nil, Store.sharing { burst() }
     }
 
     func stop() {
@@ -132,7 +148,7 @@ final class LocationSharer: NSObject, ObservableObject {
         }
         guard Store.circleId != nil, Store.sharing else { return }
         forceNext = true
-        manager.startUpdatingLocation()
+        burst()
         if region == nil, let loc = manager.location { upload(loc, force: true) }
     }
 
@@ -169,7 +185,7 @@ final class LocationSharer: NSObject, ObservableObject {
         Store.knownPlaces = known
         // Also send a fresh position while iOS has us awake.
         forceNext = true
-        if Store.circleId != nil, Store.sharing { manager.startUpdatingLocation() }
+        if Store.circleId != nil, Store.sharing { burst() }
     }
 
     /// Same check from GPS fixes, in case iOS is slow to report a crossing.

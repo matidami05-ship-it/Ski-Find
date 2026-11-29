@@ -112,6 +112,7 @@ struct MainView: View {
                         AvatarPin(
                             letter: initial(p.name),
                             image: model.photos[p.id],
+                            saver: p.saver && p.sharing,
                             color: personColor(p.id, me: model.myUid, members: model.members),
                             dim: !p.sharing || (p.updated.map { Date().timeIntervalSince($0) > 3600 } ?? false)
                         )
@@ -327,6 +328,7 @@ struct Avatar: View {
 struct AvatarPin: View {
     let letter: String
     let image: UIImage?
+    var saver = false
     let color: Color
     let dim: Bool
 
@@ -336,6 +338,17 @@ struct AvatarPin: View {
                 SwiftUI.Circle().fill(dim ? Color.white : color).frame(width: 52, height: 52)
                 SwiftUI.Circle().fill(.white).frame(width: 48, height: 48)
                 Avatar(letter: letter, image: image, color: color, size: 44, dim: dim)
+            }
+            .overlay(alignment: .topTrailing) {
+                if saver {
+                    Image(systemName: "battery.25")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 18, height: 18)
+                        .background(Color.green, in: SwiftUI.Circle())
+                        .overlay(SwiftUI.Circle().stroke(.white, lineWidth: 1.5))
+                        .offset(x: 3, y: -3)
+                }
             }
             Triangle().fill(.white).frame(width: 16, height: 10)
         }
@@ -454,6 +467,7 @@ struct PersonRow: View {
         } else {
             bits.append("Updating…")
         }
+        if person.sharing && person.saver { bits.append("Battery saver") }
         if let d = distance {
             let miles = d / 1609.344
             bits.append(miles < 0.1 ? "\(Int(d * 3.28084)) ft away" : miles < 10 ? String(format: "%.1f mi away", miles) : String(format: "%.0f mi away", miles))
@@ -488,6 +502,16 @@ struct SettingsView: View {
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
                     }
+                    Toggle(isOn: Binding(get: { model.batterySaver }, set: { model.setBatterySaver($0) })) {
+                        VStack(alignment: .leading) {
+                            Text("Battery saver")
+                            Text(model.batterySaver
+                                 ? "Updates when you move a few blocks, instead of constant GPS. Refresh still gets an exact spot."
+                                 : "Turn on to use much less battery. Updates come less often and are a little less exact.")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    .disabled(!model.sharing)
                     HStack(spacing: 14) {
                         Avatar(letter: initial(model.myName), image: model.myUid.flatMap { model.photos[$0] },
                                color: personColor(model.myUid ?? "", me: model.myUid, members: model.members), size: 56)

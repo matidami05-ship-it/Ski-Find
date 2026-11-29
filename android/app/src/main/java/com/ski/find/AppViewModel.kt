@@ -58,13 +58,14 @@ data class UiState(
     val alerts: Boolean = true,
     val history: HistoryView? = null,
     val refreshing: Boolean = false,
+    val batterySaver: Boolean = false,
 )
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val cloud = Cloud(app)
     private val prefs = cloud.prefs
     private val _state = MutableStateFlow(
-        UiState(myUid = prefs.uid, myName = prefs.name, sharing = prefs.sharing, alerts = prefs.alerts)
+        UiState(myUid = prefs.uid, myName = prefs.name, sharing = prefs.sharing, alerts = prefs.alerts, batterySaver = prefs.batterySaver)
     )
     val state: StateFlow<UiState> = _state
 
@@ -300,6 +301,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val cid = prefs.circleId ?: return@act
         cloud.deletePlace(cid, id)
         _state.update { s -> s.copy(places = s.places.filter { it.id != id }) }
+        LocationService.start(getApplication())
+    }
+
+    fun setBatterySaver(on: Boolean) {
+        prefs.batterySaver = on
+        prefs.lastUploadAt = 0 // let the other phone see the badge change right away
+        _state.update { it.copy(batterySaver = on) }
         LocationService.start(getApplication())
     }
 

@@ -49,6 +49,7 @@ class LocationService : Service() {
         const val ALERTS = "alerts"
         private const val NOTIF_ID = 7
         private const val INTERVAL_MS = 60_000L        // GPS check every minute
+        private const val SAVER_INTERVAL_MS = 12 * 60_000L // battery saver
         private const val HEARTBEAT_MS = 10 * 60_000L  // upload at least every 10 minutes even when still
         private const val MOVE_METERS = 25f            // otherwise upload when moved this far
 
@@ -108,6 +109,7 @@ class LocationService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val uploadLock = Mutex()
     private var listening = false
+    private var listeningSaver = false
     @Volatile private var lastFix: Location? = null
     @Volatile private var places: List<Place> = emptyList()
     @Volatile private var placesLoaded = false
@@ -166,13 +168,27 @@ class LocationService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        // Battery saver: Wi-Fi/cell location every ~12 minutes instead of GPS every minute.
+        val saver = prefs.batterySaver
+        if (listening && listeningSaver != saver) {
+            fused.removeLocationUpdates(callback)
+            listening = false
+        }
         if (!listening) {
-            val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, INTERVAL_MS)
-                .setMinUpdateIntervalMillis(INTERVAL_MS / 2)
-                .setWaitForAccurateLocation(false)
-                .build()
+            val request = if (saver) {
+                LocationRequest.Builder(Priority.PRIORITY_BALANCED_POWER_ACCURACY, SAVER_INTERVAL_MS)
+                    .setMinUpdateIntervalMillis(5 * 60_000L)
+                    .setMinUpdateDistanceMeters(50f)
+                    .build()
+            } else {
+                LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, INTERVAL_MS)
+                    .setMinUpdateIntervalMillis(INTERVAL_MS / 2)
+                    .setWaitForAccurateLocation(false)
+                    .build()
+            }
             fused.requestLocationUpdates(request, callback, Looper.getMainLooper())
             listening = true
+            listeningSaver = saver
         }
         // Pick up places added or changed in the app.
         prefs.circleId?.let { cid -> scope.launch { runCatching { places = cloud.places(cid); placesLoaded = true } } }

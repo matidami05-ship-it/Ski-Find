@@ -29,6 +29,7 @@ enum Store {
     static var lastLat: Double { get { d.double(forKey: "lastLat") } set { d.set(newValue, forKey: "lastLat") } }
     static var lastLng: Double { get { d.double(forKey: "lastLng") } set { d.set(newValue, forKey: "lastLng") } }
     static var lastHistoryDay: String? { get { d.string(forKey: "lastHistoryDay") } set { d.set(newValue, forKey: "lastHistoryDay") } }
+    static var batterySaver: Bool { get { d.bool(forKey: "batterySaver") } set { d.set(newValue, forKey: "batterySaver") } }
     static var alerts: Bool {
         get { d.object(forKey: "alerts") == nil ? true : d.bool(forKey: "alerts") }
         set { d.set(newValue, forKey: "alerts") }
@@ -63,6 +64,7 @@ struct Person: Identifiable, Equatable {
     var charging: Bool
     var platform: String
     var sharing: Bool
+    var saver: Bool = false
     var updated: Date?
 
     var coordinate: CLLocationCoordinate2D { .init(latitude: lat, longitude: lng) }
@@ -338,6 +340,7 @@ actor Cloud {
             "accuracy": dbl(accuracy), "speed": dbl(max(speed, 0)),
             "charging": ["booleanValue": charging],
             "sharing": ["booleanValue": true],
+            "saver": ["booleanValue": Store.batterySaver],
             "platform": str("ios"),
         ]
         if let battery { f["battery"] = int(Int64(battery)) }
@@ -492,6 +495,7 @@ actor Cloud {
                 charging: bool(f, "charging") ?? false,
                 platform: string(f, "platform") ?? "",
                 sharing: bool(f, "sharing") ?? true,
+                saver: bool(f, "saver") ?? false,
                 updated: ((f["updated"] as? [String: Any])?["timestampValue"] as? String).flatMap(Self.parseTime)
             )
         }

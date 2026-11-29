@@ -470,6 +470,7 @@ private fun PersonRow(
             )
             val bits = buildList {
                 add(if (!p.sharing) "Paused sharing" else timeAgo(p.updated, now))
+                if (p.sharing && p.saver) add("Battery saver")
                 distanceFromMe?.let { add(formatDistance(it)) }
                 if (p.speed > 4.5) add(String.format(Locale.US, "%.0f mph", p.speed * 2.23694))
                 p.battery?.let { add("$it%" + if (p.charging) " ⚡" else " battery") }
@@ -558,6 +559,18 @@ private fun SettingsSheet(s: UiState, vm: AppViewModel, onShowCode: () -> Unit, 
                 )
             }
             Switch(checked = s.sharing, onCheckedChange = { vm.setSharing(it) })
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Battery saver", fontWeight = FontWeight.SemiBold)
+                Text(
+                    if (s.batterySaver) "Updates about every 12 minutes using Wi-Fi and cell towers. Refresh still gets an exact spot."
+                    else "Turn on to use much less battery. Updates come less often and are a little less exact.",
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Switch(checked = s.batterySaver, onCheckedChange = { vm.setBatterySaver(it) }, enabled = s.sharing)
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {

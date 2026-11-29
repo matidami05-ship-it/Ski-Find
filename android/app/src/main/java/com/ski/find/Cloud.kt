@@ -59,6 +59,9 @@ class Prefs(ctx: Context) {
     var alerts: Boolean
         get() = p.getBoolean("alerts", true)
         set(v) = p.edit().putBoolean("alerts", v).apply()
+    var batterySaver: Boolean
+        get() = p.getBoolean("batterySaver", false)
+        set(v) = p.edit().putBoolean("batterySaver", v).apply()
     var lastPingSeen: Long
         get() = p.getLong("lastPingSeen", 0)
         set(v) = p.edit().putLong("lastPingSeen", v).apply()
@@ -89,6 +92,7 @@ data class Person(
     val charging: Boolean,
     val platform: String,
     val sharing: Boolean,
+    val saver: Boolean = false,
     val updated: Long,
 )
 
@@ -343,6 +347,7 @@ class Cloud(ctx: Context) {
             .put("speed", dbl(speed))
             .put("charging", bool(charging))
             .put("sharing", bool(sharing))
+            .put("saver", bool(prefs.batterySaver))
             .put("platform", str("android"))
         if (battery != null) f.put("battery", int(battery.toLong()))
         val now = System.currentTimeMillis()
@@ -528,6 +533,7 @@ class Cloud(ctx: Context) {
                 charging = f.optJSONObject("charging")?.optBoolean("booleanValue") ?: false,
                 platform = f.optJSONObject("platform")?.optString("stringValue") ?: "",
                 sharing = f.optJSONObject("sharing")?.optBoolean("booleanValue", true) ?: true,
+                saver = f.optJSONObject("saver")?.optBoolean("booleanValue") ?: false,
                 updated = f.optJSONObject("updated")?.optString("timestampValue")
                     ?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() } ?: 0L,
             )
